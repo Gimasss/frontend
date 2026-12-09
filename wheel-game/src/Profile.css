@@ -1,0 +1,49 @@
+.profile-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+}
+
+.profile-window {
+  width: 90%;
+  max-width: 400px;
+}
+
+.color-picker-row {
+  display: flex;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.color-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.color-swatch.selected {
+  border-color: #ffffff;
+  transform: scale(1.2);
+}
+
+.profile-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.win-btn.back-btn {
+  width: auto;
+  height: auto;
+  padding: 9px 18px;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.95rem;
+}
