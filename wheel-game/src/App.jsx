@@ -4,8 +4,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import Lobby from './Lobby'
 import ProfileCustomize from './Profile'
+import Game3D from './Game3D'
 import GamePlay from './GamePlay'
-import GamePlayScene3D from './Game3D'
 
 const vertexShader = /* glsl */ `
 	varying vec2 vUv;
@@ -402,7 +402,6 @@ function CRTScreen({ screen }) {
 		if (materialRef.current) {
 			materialRef.current.uniforms.uTime.value = state.clock.elapsedTime
 			materialRef.current.uniforms.uResolution.value.set(size.width, size.height)
-			//materialRef.current.uniforms.uScreen.value = screen === 'lobby' ? 1.0 : 0.0
 
 			let screenCode = 0.0
       if (screen === 'lobby'|| screen === 'profile' || screen === 'game') screenCode = 1.0
@@ -510,44 +509,69 @@ export default function App() {
 	const [pawnColor, setPawnColor] = useState('#59f0b8')
 	const [selectedTable, setSelectedTable] = useState('TBL 01')
 	const [gamePlayers, setGamePlayers] = useState([
-	{ id: 1, name: 'giomastr42', color: '#ff66c4', score: 0 },
-	{ id: 2, name: 'marco', color: '#4cc9f0', score: 1500 },
-	{ id: 3, name: 'sofia', color: '#ffd166', score: 0 },
+	{ id: 1, name: 'giomastr42', color: '#ff66c4', oxygen: 100, hints: 0, frozen: false, deceptionReady: false, shield: false },
+	{ id: 2, name: 'marco', color: '#4cc9f0', oxygen: 100, hints: 0, frozen: false, deceptionReady: false, shield: false },
+	{ id: 3, name: 'sofia', color: '#ffd166', oxygen: 100, hints: 0, frozen: false, deceptionReady: false, shield: false },
 	])
-	const [activePlayerIndex, setActivePlayerIndex] = useState(1)
+	const [activePlayerIndex, setActivePlayerIndex] = useState(0)
 	const [spinTrigger, setSpinTrigger] = useState(0)
 	const [lastWheelSector, setLastWheelSector] = useState(null)
 
-	return (
-		<div style={{ width: '100%', height: '100dvh', background: '#050408', overflow: 'hidden', position: 'relative' }}>
-			{/* Canvas 1 pagine iniziali - Canvas 2 gameplay only*/}
-			{screen !== 'game' ? (
+	const [flyingEvent, setFlyingEvent] = useState(null)
 
-				<Canvas
+	const handleFlyingImpact = () => {
+    const targetIdx = flyingEvent?.targetIdx ?? activePlayerIndex
+    const targetPlayer = gamePlayers[targetIdx]
+    const newOxygen = Math.floor((targetPlayer.oxygen ?? 0) / 2)
+
+    const updated = gamePlayers.map((p, idx) =>
+      idx === targetIdx ? { ...p, oxygen: newOxygen } : p
+    )
+    setGamePlayers(updated)
+    setFlyingEvent(null)
+
+    // Passa al giocatore successivo vivo (o usa la tua funzione di cambio turno)
+    let nextIdx = (targetIdx + 1) % updated.length
+    while (updated[nextIdx].oxygen <= 0 && nextIdx !== targetIdx) {
+      nextIdx = (nextIdx + 1) % updated.length
+    }
+    setActivePlayerIndex(nextIdx)
+  }
+
+	return (
+			<div style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 1 }}>
+				{screen !== 'game' ? (
+					<Canvas
+					key="crt-canvas"
 					orthographic
 					dpr={[1, 1.5]}
 					gl={{ powerPreference: 'high-performance', antialias: false }}
 					camera={{ zoom: 1, position: [0, 0, 10], near: 0.1, far: 100 }}
-				>
+					>
 					<CRTScreen screen={screen} />
 					{screen === 'landing' && <FortuneWheel />}
-				</Canvas>) : (
-				<Canvas
+					</Canvas>
+				) : (
+					<Canvas
+					key="game-3d-canvas"
 					dpr={[1, 1.5]}
 					gl={{ powerPreference: 'high-performance', antialias: true }}
-					camera={{ position: [0, 1.85, 4.3], fov: 44, near: 0.1, far: 100 }}
-					onCreated={({ camera }) => camera.lookAt(0, -0.35, 1.1)}
-				>
-					<color attach="background" args={['#090414']} />
-					<GamePlayScene3D
-					players={gamePlayers}
-					activePlayerIndex={activePlayerIndex}
-					spinTrigger={spinTrigger}
-					onSpinComplete={(sector) => setLastWheelSector(sector)}
+					camera={{ position: [0, 3.4, 7.6], fov: 48, near: 0.1, far: 100 }}
+					onCreated={({ camera }) => camera.lookAt(0, -0.35, 0.1)}
+					>
+					<color attach="background" args={['#0c051d']} />
+					<fog attach="fog" args={['#0c051d', 6, 16]} />
+					<Game3D
+						players={gamePlayers}
+						activePlayerIndex={activePlayerIndex}
+						spinTrigger={spinTrigger}
+						onSpinComplete={(sector) => setLastWheelSector(sector)}
+						flyingEvent={flyingEvent}
+  						onFlyingImpact={handleFlyingImpact}
 					/>
-				</Canvas>
-			)}
-
+					</Canvas>
+				)}
+				{/*</div>*/}
 
 			{screen === 'landing' && (
 				<div
@@ -591,13 +615,20 @@ export default function App() {
 			)}
 
 			{screen === 'game' && (
-			<GamePlay
-				tableId={selectedTable}
-				username={currentUser}
-				pawnColor={pawnColor}
-				onLeaveTable={() => setScreen('lobby')}
-			/>
-			)}
+					<GamePlay
+					tableId={selectedTable}
+					players={gamePlayers}
+					setPlayers={setGamePlayers}
+					activePlayerIndex={activePlayerIndex}
+					setActivePlayerIndex={setActivePlayerIndex}
+					onTriggerSpin={() => setSpinTrigger((prev) => prev + 1)}
+					lastWheelSector={lastWheelSector}
+					clearWheelSector={() => setLastWheelSector(null)}
+					onLeaveTable={() => setScreen('lobby')}
+					flyingEvent={flyingEvent}
+					setFlyingEvent={setFlyingEvent}
+					/>
+				)}
 
 			{screen === 'profile' && (
 				<ProfileCustomize
